@@ -1,3 +1,10 @@
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -192,6 +199,29 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
+
+    /* Tabbed layout: presentation only. */
+    header { padding: 1.75rem 1rem 1.5rem; margin-bottom: 0; }
+    main { display: block; max-width: 1240px; padding: 1.25rem clamp(1rem, 3vw, 2rem) 3rem; }
+    [hidden] { display: none !important; }
+    .tabs { display: flex; gap: .5rem; padding: .5rem; background: white;
+      border: 1px solid #d7e2f2; border-radius: 14px; margin-bottom: 1.5rem;
+      box-shadow: 0 4px 18px #1027500d; }
+    .tabs button { flex: 1; border-radius: 9px; background: transparent; color: var(--navy); padding: .8rem 1rem; }
+    .tabs button:hover { background: #eef3fb; }
+    .tabs button[aria-selected="true"] { background: var(--navy); color: white; box-shadow: inset 0 -3px var(--gold); }
+    .panel-heading { margin-bottom: 1rem; }
+    .panel-heading h2 { margin: 0; font-size: 1.5rem; }
+    .panel-heading p { margin: .25rem 0 0; color: var(--muted); }
+    #wall { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+    #create-panel { max-width: 680px; margin: 0 auto; }
+    form { position: static; padding: clamp(1.25rem, 3vw, 2rem); }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    input, select, textarea { padding: .75rem; }
+    @media (max-width: 520px) { .field-row { grid-template-columns: 1fr; gap: 0; } }
+    @media (prefers-reduced-motion: no-preference) {
+      .tab-panel:not([hidden]) { animation: rise-in .3s ease-out both; }
+    }
   </style>
 </head>
 <body>
@@ -206,12 +236,25 @@
   </header>
 
   <main>
+    <nav class="tabs" role="tablist" aria-label="Project showcase">
+      <button type="button" role="tab" id="view-tab" aria-controls="view-panel" aria-selected="true">View posts</button>
+      <button type="button" role="tab" id="create-tab" aria-controls="create-panel" aria-selected="false" tabindex="-1">+ Create post</button>
+    </nav>
+    <section id="view-panel" class="tab-panel" role="tabpanel" aria-labelledby="view-tab" tabindex="0">
+      <div class="panel-heading"><h2>Project showcase</h2><p>Explore the work created by your classmates.</p></div>
+      <section id="wall" aria-label="Posts">
+        <p class="empty">Loading…</p>
+      </section>
+    </section>
+    <section id="create-panel" class="tab-panel" role="tabpanel" aria-labelledby="create-tab" tabindex="0" hidden>
     <form id="post-form">
       <h2>Add your work</h2>
 
+      <div class="field-row"><div>
       <label for="author">First name</label>
       <input id="author" maxlength="30" required />
 
+      </div><div>
       <label for="kind">What is it?</label>
       <!-- DATABASE: do not change the value="..." parts. The database only
            accepts these five values. You CAN change the visible words. -->
@@ -222,6 +265,7 @@
         <option value="data">Data website</option>
         <option value="other">Other</option>
       </select>
+      </div></div>
 
       <label for="title">Title</label>
       <input id="title" maxlength="100" required />
@@ -233,17 +277,43 @@
       <input id="link" type="url" maxlength="500" placeholder="https://…" />
 
       <button type="submit">Post to the wall</button>
-      <div id="status"></div>
+      <div id="status" role="status" aria-live="polite"></div>
     </form>
 
-    <section id="wall">
-      <p class="empty">Loading…</p>
     </section>
   </main>
 
   <!-- =====================================================================
        BEHAVIOR (JavaScript) — this is what the page DOES.
        ===================================================================== -->
+  <script>
+    // Presentation only: accessible tabs; keep unfinished drafts intact.
+    const viewTab = document.getElementById("view-tab");
+    const createTab = document.getElementById("create-tab");
+    const tabs = [viewTab, createTab];
+    function selectTab(tab, focus = false) {
+      for (const item of tabs) {
+        const active = item === tab;
+        item.setAttribute("aria-selected", String(active));
+        item.tabIndex = active ? 0 : -1;
+        document.getElementById(item.getAttribute("aria-controls")).hidden = !active;
+      }
+      if (focus) tab.focus();
+    }
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (event) => {
+        let next;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") next = tabs[1 - tabs.indexOf(tab)];
+        else if (event.key === "Home") next = tabs[0];
+        else if (event.key === "End") next = tabs[1];
+        else return;
+        event.preventDefault();
+        selectTab(next, true);
+      });
+    }
+
+  </script>
   <script type="module">
     import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
@@ -449,6 +519,12 @@
       drawWall();
       // Keep the name, clear the rest.
       ["title", "body", "link"].forEach((f) => (document.getElementById(f).value = ""));
+      // Return to the showcase after a successful submission.
+      if (!document.getElementById("create-panel").hidden) {
+        document.getElementById("view-tab").click();
+        document.getElementById("view-tab").focus();
+        window.scrollTo(0, 0);
+      }
     });
 
     // ---------- Live updates ----------
@@ -466,3 +542,5 @@
   </script>
 </body>
 </html>
+
+
