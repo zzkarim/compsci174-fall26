@@ -11,11 +11,11 @@
        ===================================================================== -->
   <style>
     :root {
-      --bg: #f6f3ee;          /* page background   */
+      --bg: #eef3fb;          /* page background   */
       --card: #ffffff;        /* post background   */
-      --ink: #1f1d1a;         /* main text color   */
-      --muted: #6f6a63;       /* secondary text    */
-      --accent: #c2410c;      /* buttons & links   */
+      --ink: #12264a;         /* main text color   */
+      --muted: #526681;       /* secondary text    */
+      --accent: #123b82;      /* buttons & links   */
       --radius: 14px;         /* roundness of corners */
       --font: system-ui, -apple-system, "Segoe UI", sans-serif;
     }
@@ -64,7 +64,7 @@
     input, select, textarea {
       width: 100%;
       padding: .55rem .65rem;
-      border: 1px solid #d6d0c7;
+      border: 1px solid #c6d4e8;
       border-radius: 8px;
       font: inherit;
       background: #fff;
@@ -110,7 +110,7 @@
       font-weight: 700;
       padding: .15rem .55rem;
       border-radius: 999px;
-      background: #f1ebe3;
+      background: #fff0c2;
       color: var(--muted);
     }
     .post h3 { margin: 0; font-size: 1.1rem; }
@@ -133,6 +133,65 @@
       padding: .2rem .7rem;
     }
     .empty { color: var(--muted); text-align: center; grid-column: 1 / -1; }
+
+    /* Blue and gold theme + scroll motion (presentation only). */
+    :root { --gold: #e5b84b; --navy: #102750; --gold-ink: #795400; }
+    body {
+      background: radial-gradient(ellipse at 10% 0%, #dbe7fa, transparent 55%), var(--bg);
+      min-height: 100vh;
+    }
+    header {
+      position: relative;
+      padding: 3.5rem 1rem 3rem;
+      background: linear-gradient(125deg, #0c2148, #164582);
+      color: #fff;
+      border-bottom: 5px solid var(--gold);
+      margin-bottom: 1.5rem;
+    }
+    header h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.035em; }
+    header p { color: #dce8ff; margin-top: .65rem; }
+    header::before {
+      content: ''; display: block; width: 52px; height: 4px;
+      background: var(--gold); border-radius: 4px; margin: 0 auto 1rem;
+    }
+    form, .post {
+      border: 1px solid #d7e2f2;
+      box-shadow: 0 6px 24px rgba(16,39,80,.07);
+    }
+    form { border-top: 4px solid var(--gold); }
+    form h2 { color: var(--navy); }
+    input, select, textarea { color: var(--ink); transition: border-color .2s, box-shadow .2s; }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: #3165ad; box-shadow: 0 0 0 3px #dce8fb;
+    }
+    button { transition: background-color .2s, color .2s, box-shadow .2s; }
+    form button { background: var(--gold); color: var(--navy); }
+    form button:hover:not(:disabled) { background: #f0ca68; box-shadow: 0 4px 12px #e5b84b55; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #b88617; outline-offset: 3px; }
+    .post { border-top: 3px solid #315b9a; overflow-wrap: anywhere; transition: box-shadow .25s, border-color .25s; }
+    .post:hover { border-top-color: var(--gold); box-shadow: 0 10px 28px rgba(16,39,80,.13); }
+    .post .kind { color: var(--gold-ink); }
+    .post h3 { color: var(--navy); }
+    .post a { font-weight: 600; text-underline-offset: 3px; }
+    .post footer { border-top: 1px solid #e6edf7; gap: .5rem; margin-top: auto; }
+    .like { flex-shrink: 0; }
+    .like:hover:not(:disabled) { background: #fff0c2; color: var(--navy); }
+    @media (max-width: 800px) { form { position: static; } }
+    @media (max-width: 360px) { #wall { grid-template-columns: minmax(0, 1fr); } }
+    @keyframes rise-in {
+      from { opacity: 0; translate: 0 22px; }
+      to { opacity: 1; translate: 0 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      header h1, header p, form { animation: rise-in .65s ease-out both; }
+      header p { animation-delay: .08s; }
+      .post.reveal-pending { opacity: 0; translate: 0 22px; }
+      .post.reveal-visible { animation: rise-in .55s cubic-bezier(.2,.7,.3,1) both; }
+      .post.reveal-pending:focus-within { opacity: 1; translate: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -214,6 +273,30 @@
     // All posts we know about, keyed by id.
     const posts = new Map();
 
+    // Presentation only: reveal cards once per post as they enter the viewport.
+    const revealedCards = new Set();
+    const cardIds = new WeakMap();
+    const motionAllowed = window.matchMedia("(prefers-reduced-motion: no-preference)");
+    const revealObserver = typeof IntersectionObserver === "function"
+      ? new IntersectionObserver((entries, observer) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const card = entry.target;
+            revealedCards.add(cardIds.get(card));
+            card.classList.remove("reveal-pending");
+            if (motionAllowed.matches) card.classList.add("reveal-visible");
+            observer.unobserve(card);
+          }
+        }, { threshold: 0 })
+      : null;
+
+    function observeCard(card, id) {
+      if (!revealObserver || !motionAllowed.matches || revealedCards.has(id)) return;
+      cardIds.set(card, id);
+      card.classList.add("reveal-pending");
+      revealObserver.observe(card);
+    }
+
     // ---------- Showing posts ----------
 
     // Only allow real web links (blocks tricks like "javascript:" links).
@@ -291,12 +374,17 @@
       const sorted = [...posts.values()].sort(
         (a, b) => new Date(b.created_at) - new Date(a.created_at)
       );
+      revealObserver?.disconnect();
       wall.replaceChildren();
       if (sorted.length === 0) {
         wall.innerHTML = '<p class="empty">No posts yet. Be the first!</p>';
         return;
       }
-      for (const post of sorted) wall.append(renderPost(post));
+      for (const post of sorted) {
+        const card = renderPost(post);
+        wall.append(card);
+        observeCard(card, post.id);
+      }
     }
 
     // ---------- Talking to the database ----------
