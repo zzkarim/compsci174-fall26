@@ -206,8 +206,20 @@
     .panel-heading { margin-bottom: 1rem; }
     .panel-heading h2 { margin: 0; font-size: 1.5rem; }
     .panel-heading p { margin: .25rem 0 0; color: var(--muted); }
-    #wall { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; align-items: start; }
-    .post { align-self: start; min-height: 0; height: auto; }
+    /* Masonry wall: independent columns, with no shared row heights. */
+    #wall { display: block; columns: 280px; column-gap: 1rem; }
+    #wall > .post {
+      display: inline-flex;
+      vertical-align: top;
+      width: 100%;
+      break-inside: avoid;
+      -webkit-column-break-inside: avoid;
+      margin: 0 0 1rem;
+      min-height: 0;
+      height: auto;
+    }
+    #wall > .empty { column-span: all; }
+    @media (max-width: 600px) { #wall { columns: 1; } }
     .post footer { margin-top: .5rem; }
     #create-panel { max-width: 680px; margin: 0 auto; }
     form { position: static; padding: clamp(1.25rem, 3vw, 2rem); }
@@ -537,7 +549,4 @@
   </script>
 </body>
 </html>
-
-
-
 
